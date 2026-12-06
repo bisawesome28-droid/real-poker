@@ -1,0 +1,59 @@
+name: Restore folder structure (one-time)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move files into folders
+        run: |
+          if [ ! -f vite.config.ts ] || [ -d src ]; then echo "Already structured"; exit 0; fi
+          mv_() { mkdir -p "$(dirname "$2")"; git mv "$1" "$2"; }
+          mv_ devserver.mjs dbtest/devserver.mjs
+          mv_ e2e.py dbtest/e2e.py
+          mv_ harness.mjs dbtest/harness.mjs
+          mv_ realpoker.test.mjs dbtest/realpoker.test.mjs
+          mv_ smoke.mjs dbtest/smoke.mjs
+          mv_ logo.svg public/logo.svg
+          mv_ AppShell.tsx src/components/AppShell.tsx
+          mv_ Brand.tsx src/components/Brand.tsx
+          mv_ Charts.tsx src/components/Charts.tsx
+          mv_ MoneyInput.tsx src/components/MoneyInput.tsx
+          mv_ PeriodFilter.tsx src/components/PeriodFilter.tsx
+          mv_ ui.tsx src/components/ui.tsx
+          mv_ index.css src/index.css
+          mv_ auth.tsx src/lib/auth.tsx
+          mv_ money.test.ts src/lib/money.test.ts
+          mv_ money.ts src/lib/money.ts
+          mv_ supabase.ts src/lib/supabase.ts
+          mv_ url.ts src/lib/url.ts
+          mv_ main.tsx src/main.tsx
+          mv_ Account.tsx src/pages/Account.tsx
+          mv_ Auth.tsx src/pages/Auth.tsx
+          mv_ Home.tsx src/pages/Home.tsx
+          mv_ Leagues.tsx src/pages/Leagues.tsx
+          mv_ Payments.tsx src/pages/Payments.tsx
+          mv_ Play.tsx src/pages/Play.tsx
+          mv_ Session.tsx src/pages/Session.tsx
+          mv_ 20261206000001_schema.sql supabase/migrations/20261206000001_schema.sql
+          mv_ 20261206000002_helpers.sql supabase/migrations/20261206000002_helpers.sql
+          mv_ 20261206000003_accounts_leagues.sql supabase/migrations/20261206000003_accounts_leagues.sql
+          mv_ 20261206000004_sessions.sql supabase/migrations/20261206000004_sessions.sql
+          mv_ 20261206000005_finalization_payments.sql supabase/migrations/20261206000005_finalization_payments.sql
+          mv_ 20261206000006_views_stats.sql supabase/migrations/20261206000006_views_stats.sql
+          mv_ 20261206000007_security.sql supabase/migrations/20261206000007_security.sql
+          mv_ auth_stub.sql supabase/tests/auth_stub.sql
+          printf 'node_modules\ndist\n.env\n.env.local\n*.log\n' > .gitignore
+          git add .gitignore
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git commit -m "Restore folder structure"
+          git push
