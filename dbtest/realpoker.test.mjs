@@ -589,3 +589,29 @@ test('Ownership: five-league limit, transfer requires acceptance, owner cannot l
   await t.rpc(o, 'remove_member', L, b, true);
   assert.match(await t.rpcErr(b, 'join_league', tk), /cannot join/);
 });
+
+test('League join code: permanent 6 digits, unique, resolves to the invite flow, rate limited, admission still applies', async () => {
+  const t = await freshDb();
+  const o = await t.user('own');
+  const a = await t.rpc(o, 'create_league', 'A', 'red'); const b = await t.rpc(o, 'create_league', 'B', 'blue');
+  const [{ invite_code: ca, invite_token: ta }] = await t.sql('select invite_code, invite_token from leagues where id=$1', [a]);
+  const [{ invite_code: cb }] = await t.sql('select invite_code from leagues where id=$1', [b]);
+  assert.match(ca, /^[0-9]{6}$/); assert.notEqual(ca, cb);
+  // permanent: unchanged by settings changes
+  await t.rpc(o, 'update_league', a, 'A2', 'gold', 'auto');
+  assert.equal((await t.sql('select invite_code from leagues where id=$1', [a]))[0].invite_code, ca);
+  // visible to members through the dashboard
+  assert.equal((await t.rpc(o, 'get_league_dashboard', a, null, null, null)).league.invite_code, ca);
+  const m = await t.user('mem');
+  assert.equal(await t.rpc(m, 'resolve_league_code', ca.slice(0, 3) + ' ' + ca.slice(3)), ta);   // spaces allowed
+  assert.equal(await t.rpc(m, 'resolve_league_code', '12345'), null);                            // malformed
+  assert.equal(await t.rpc(m, 'join_league', ta), 'member');                                      // auto-admission still goes through the invite flow
+  // rate limit: 10 misses per hour, hits do not count
+  const x = await t.user('guesser');
+  const wrong = ca === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 10; i++) assert.equal(await t.rpc(x, 'resolve_league_code', wrong), null);
+  assert.match(await t.rpcErr(x, 'resolve_league_code', ca), /Too many incorrect codes/);
+  // clients cannot read or write the miss log, or change a code
+  await assert.rejects(t.as(x, 'select * from app_private.league_code_misses'), /permission denied/);
+  await assert.rejects(t.as(o, `update leagues set invite_code='111111' where id=$1`, [a]), /permission denied/);
+});
