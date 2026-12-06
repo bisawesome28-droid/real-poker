@@ -56,10 +56,19 @@ export function CreateLeague() {
 function tokenFrom(input: string) { const m = input.match(/invite\/league\/([a-f0-9]{32,})/i); return m ? m[1] : input.trim(); }
 
 export function JoinLeague() {
-  const [v, setV] = useState(''); const nav = useNavigate();
+  const [v, setV] = useState(''); const [code, setCode] = useState(''); const nav = useNavigate();
+  const resolve = useAction<{ p_code: string }, string | null>('resolve_league_code');
+  const [miss, setMiss] = useState(false);
   return (
     <div className="space-y-4">
-      <PageTitle title="Join a league" sub="Scan the league QR code with your phone camera, or paste the invitation link." />
+      <PageTitle title="Join a league" sub="Enter the 6-digit league code, scan the QR code with your phone camera, or paste the invitation link." />
+      <Input label="League code" inputMode="numeric" autoComplete="off" maxLength={7} value={code} placeholder="123 456"
+        onChange={e => { setMiss(false); setCode(e.target.value.replace(/[^\d ]/g, '')); }} />
+      <ErrorBox error={resolve.error} />
+      {miss && <p className="text-sm text-neg">No league has that code. Check the digits and try again.</p>}
+      <Button className="w-full" loading={resolve.isPending} disabled={code.replace(/\s/g, '').length !== 6}
+        onClick={() => resolve.mutate({ p_code: code }, { onSuccess: t => (t ? nav(`/invite/league/${t}`) : setMiss(true)) })}>Find league</Button>
+      <div className="text-center text-xs text-muted">or</div>
       <Input label="Invitation link" value={v} onChange={e => setV(e.target.value)} placeholder="https://…/invite/league/…" />
       <Button className="w-full" disabled={!v.trim()} onClick={() => nav(`/invite/league/${tokenFrom(v)}`)}>Continue</Button>
     </div>
@@ -170,6 +179,10 @@ export function LeagueDashboard() {
       <Dialog open={qr} onClose={() => setQr(false)} title="League invitation">
         <div className="flex flex-col items-center gap-4">
           <div className="rounded-2xl bg-white p-4"><QRCodeSVG value={link} size={220} /></div>
+          <div className="text-center">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted">Or enter this code</div>
+            <div data-testid="invite-code" className="tabular text-4xl font-bold tracking-[0.2em]">{L.invite_code.slice(0, 3)} {L.invite_code.slice(3)}</div>
+          </div>
           <code data-testid="invite-link" className="max-w-full break-all text-center text-xs text-muted">{link}</code>
           <p className="text-center text-sm text-muted">Permanent code for {L.name}. Scanning it never grants access by itself — {L.admission_mode === 'auto' ? 'verified accounts join instantly' : 'an owner or moderator approves each request'}.</p>
           <Button variant="secondary" className="w-full" onClick={() => navigator.clipboard?.writeText(link)}><Copy className="h-4 w-4" />Copy link</Button>
