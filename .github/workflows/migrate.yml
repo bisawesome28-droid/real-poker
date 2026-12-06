@@ -27,7 +27,7 @@ jobs:
       - name: Mark migrations 01-07 as already applied (they were pasted by hand originally)
         run: |
           for v in 20261206000001 20261206000002 20261206000003 20261206000004 20261206000005 20261206000006 20261206000007; do
-            supabase migration repair --status applied "$v"
+            supabase migration repair --remote --yes --status applied "$v"
           done
       - name: Apply pending migrations
-        run: supabase db push --yes
+        run: supabase db push --remote --yes
