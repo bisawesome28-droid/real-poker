@@ -293,7 +293,7 @@ begin
   end if;
 
   create temp table if not exists _rp_sessions (id uuid primary key, name text, at timestamptz, secs integer, players integer, hidden integer) on commit drop;
-  delete from _rp_sessions;
+  delete from _rp_sessions where true;  -- explicit WHERE: Supabase enables pg_safeupdate
   insert into _rp_sessions
   select s.id, s.name, coalesce(s.started_at, s.published_at),
          greatest(0, coalesce(extract(epoch from (s.playing_ended_at - s.started_at))::integer, 0)),
