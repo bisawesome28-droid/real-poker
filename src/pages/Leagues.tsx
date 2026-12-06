@@ -256,6 +256,8 @@ export function LeagueSettings() {
   const dash = useAction<any>('update_dashboard_settings');
   const offer = useAction<any>('offer_league_ownership');
   const respond = useAction<any>('respond_league_ownership');
+  const codeChange = useAction<{ p_league: string; p_code: string }, string>('change_league_code');
+  const [newCode, setNewCode] = useState(''); const [taken, setTaken] = useState(false); const [confirmCode, setConfirmCode] = useState(false);
   const nav = useNavigate();
   const { session } = useAuth();
   if (isLoading) return <Spinner />;
@@ -268,7 +270,7 @@ export function LeagueSettings() {
   return (
     <div className="space-y-7">
       <PageTitle title="League settings" sub={<Link to={`/leagues/${id}`} className="underline">{L.name}</Link>} />
-      <ErrorBox error={save.error || share.error || mine.error || dash.error || offer.error || respond.error} />
+      <ErrorBox error={save.error || share.error || mine.error || dash.error || offer.error || respond.error || codeChange.error} />
 
       {pt && pt.to_user === session?.user.id && (
         <Card className="space-y-3 border-warn/50"><div className="font-semibold">You've been offered ownership of {L.name}</div>
@@ -284,6 +286,23 @@ export function LeagueSettings() {
       {admin && <Section title="League financial sharing">
         <Card><label className="flex items-center justify-between gap-3"><span><div className="font-medium">Enable shared financial graphs</div><div className="text-xs text-muted">Leaderboards and P&L charts for members who opt in. Off by default.</div></span>
           <input type="checkbox" className="h-5 w-5 accent-[#DC2626]" checked={L.financial_sharing_enabled} onChange={e => share.mutate({ p_league: id, p_enabled: e.target.checked })} /></label></Card>
+      </Section>}
+
+      {owner && L.status === 'active' && <Section title="Join code">
+        <Card className="space-y-3">
+          <div className="text-center"><div className="tabular text-3xl font-bold tracking-[0.2em]">{L.invite_code.slice(0, 3)} {L.invite_code.slice(3)}</div></div>
+          {L.invite_code_changed ? <p className="text-sm text-muted">You have already used your one change. This code is now permanent.</p> : <>
+            <p className="text-sm text-muted">You can choose a different 6-digit code <b>one time only</b>. It must not be used by any other league. The old code stops working immediately.</p>
+            <Input label="New code" inputMode="numeric" autoComplete="off" maxLength={7} value={newCode} placeholder="123 456"
+              onChange={e => { setTaken(false); setConfirmCode(false); setNewCode(e.target.value.replace(/[^\d ]/g, '')); }} />
+            {taken && <p className="text-sm text-neg">That code is already used by another league. Pick a different one.</p>}
+            {!confirmCode
+              ? <Button variant="secondary" className="w-full" disabled={newCode.replace(/\s/g, '').length !== 6} onClick={() => setConfirmCode(true)}>Change code</Button>
+              : <div className="space-y-2"><p className="text-sm font-medium text-warn">Use {newCode.replace(/\s/g, '')} as your permanent code? You will not be able to change it again.</p>
+                  <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirmCode(false)}>Cancel</Button>
+                    <Button className="flex-1" loading={codeChange.isPending} onClick={() => codeChange.mutate({ p_league: id, p_code: newCode }, { onSuccess: r => { setConfirmCode(false); if (r === 'taken') setTaken(true); else { setNewCode(''); refetch(); } } })}>Confirm</Button></div></div>}
+          </>}
+        </Card>
       </Section>}
 
       {owner && L.status === 'active' && <Section title="Branding & admission">

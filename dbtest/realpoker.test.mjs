@@ -615,3 +615,28 @@ test('League join code: permanent 6 digits, unique, resolves to the invite flow,
   await assert.rejects(t.as(x, 'select * from app_private.league_code_misses'), /permission denied/);
   await assert.rejects(t.as(o, `update leagues set invite_code='111111' where id=$1`, [a]), /permission denied/);
 });
+
+test('League join code: owner changes it once, must be unique, old code stops working, only owner', async () => {
+  const t = await freshDb();
+  const o = await t.user('own'); const o2 = await t.user('own2'); const m = await t.user('mem');
+  const a = await t.rpc(o, 'create_league', 'A', 'red'); const b = await t.rpc(o2, 'create_league', 'B', 'blue');
+  const [{ invite_code: ca, invite_token: ta }] = await t.sql('select invite_code, invite_token from leagues where id=$1', [a]);
+  const [{ invite_code: cb }] = await t.sql('select invite_code from leagues where id=$1', [b]);
+  await t.rpc(m, 'join_league', ta);
+  assert.match(await t.rpcErr(m, 'change_league_code', a, '246810'), /Only the league owner/);
+  assert.match(await t.rpcErr(o, 'change_league_code', a, '12345'), /exactly 6 digits/);
+  assert.match(await t.rpcErr(o, 'change_league_code', a, ca), /already your current/);
+  assert.equal(await t.rpc(o, 'change_league_code', a, cb), 'taken');          // another league's code
+  assert.equal((await t.sql('select invite_code from leagues where id=$1', [a]))[0].invite_code, ca);   // failed attempt did not use the one change
+  assert.equal(await t.rpc(o, 'get_league_dashboard', a, null, null, null).then(d => d.league.invite_code_changed), false);
+  const fresh = ca === '135790' || cb === '135790' ? '246801' : '135790';
+  assert.equal(await t.rpc(o, 'change_league_code', a, fresh.slice(0, 3) + ' ' + fresh.slice(3)), 'changed');
+  assert.equal(await t.rpc(m, 'resolve_league_code', ca), null);                // old code dead
+  assert.equal(await t.rpc(m, 'resolve_league_code', fresh), ta);               // new code works
+  assert.equal(await t.rpc(o, 'get_league_dashboard', a, null, null, null).then(d => d.league.invite_code_changed), true);
+  assert.match(await t.rpcErr(o, 'change_league_code', a, '999999'), /already been changed once/);   // one time only
+  assert.equal((await t.sql(`select count(*)::int c from audit_logs where action='join_code_changed'`))[0].c, 1);
+  // a second league cannot take a code that is in use, even by direct attempt on the unique constraint
+  assert.equal(await t.rpc(o2, 'change_league_code', b, fresh), 'taken');
+  await assert.rejects(t.as(o, `update leagues set invite_code_changed_at=null where id=$1`, [a]), /permission denied/);
+});
