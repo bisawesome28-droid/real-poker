@@ -62,11 +62,11 @@ export function JoinLeague() {
   return (
     <div className="space-y-4">
       <PageTitle title="Join a league" sub="Enter the 6-digit league code, scan the QR code with your phone camera, or paste the invitation link." />
-      <Input label="League code" inputMode="numeric" autoComplete="off" maxLength={7} value={code} placeholder="123 456"
-        onChange={e => { setMiss(false); setCode(e.target.value.replace(/[^\d ]/g, '')); }} />
+      <Input label="League code" inputMode="numeric" autoComplete="off" maxLength={6} value={code} placeholder="123456"
+        onChange={e => { setMiss(false); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} />
       <ErrorBox error={resolve.error} />
       {miss && <p className="text-sm text-neg">No league has that code. Check the digits and try again.</p>}
-      <Button className="w-full" loading={resolve.isPending} disabled={code.replace(/\s/g, '').length !== 6}
+      <Button className="w-full" loading={resolve.isPending} disabled={code.length !== 6}
         onClick={() => resolve.mutate({ p_code: code }, { onSuccess: t => (t ? nav(`/invite/league/${t}`) : setMiss(true)) })}>Find league</Button>
       <div className="text-center text-xs text-muted">or</div>
       <Input label="Invitation link" value={v} onChange={e => setV(e.target.value)} placeholder="https://…/invite/league/…" />
@@ -288,20 +288,20 @@ export function LeagueSettings() {
           <input type="checkbox" className="h-5 w-5 accent-[#DC2626]" checked={L.financial_sharing_enabled} onChange={e => share.mutate({ p_league: id, p_enabled: e.target.checked })} /></label></Card>
       </Section>}
 
-      {owner && L.status === 'active' && <Section title="Join code">
+      {owner && L.status === 'active' && !L.invite_code_changed && <Section title="Join code">
         <Card className="space-y-3">
           <div className="text-center"><div className="tabular text-3xl font-bold tracking-[0.2em]">{L.invite_code.slice(0, 3)} {L.invite_code.slice(3)}</div></div>
-          {L.invite_code_changed ? <p className="text-sm text-muted">You have already used your one change. This code is now permanent.</p> : <>
+          <>
             <p className="text-sm text-muted">You can choose a different 6-digit code <b>one time only</b>. It must not be used by any other league. The old code stops working immediately.</p>
-            <Input label="New code" inputMode="numeric" autoComplete="off" maxLength={7} value={newCode} placeholder="123 456"
-              onChange={e => { setTaken(false); setConfirmCode(false); setNewCode(e.target.value.replace(/[^\d ]/g, '')); }} />
+            <Input label="New code" inputMode="numeric" autoComplete="off" maxLength={6} value={newCode} placeholder="123456"
+              onChange={e => { setTaken(false); setConfirmCode(false); setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} />
             {taken && <p className="text-sm text-neg">That code is already used by another league. Pick a different one.</p>}
             {!confirmCode
-              ? <Button variant="secondary" className="w-full" disabled={newCode.replace(/\s/g, '').length !== 6} onClick={() => setConfirmCode(true)}>Change code</Button>
-              : <div className="space-y-2"><p className="text-sm font-medium text-warn">Use {newCode.replace(/\s/g, '')} as your permanent code? You will not be able to change it again.</p>
+              ? <Button variant="secondary" className="w-full" disabled={newCode.length !== 6} onClick={() => setConfirmCode(true)}>Change code</Button>
+              : <div className="space-y-2"><p className="text-sm font-medium text-warn">Use {newCode} as your permanent code? You will not be able to change it again.</p>
                   <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirmCode(false)}>Cancel</Button>
                     <Button className="flex-1" loading={codeChange.isPending} onClick={() => codeChange.mutate({ p_league: id, p_code: newCode }, { onSuccess: r => { setConfirmCode(false); if (r === 'taken') setTaken(true); else { setNewCode(''); refetch(); } } })}>Confirm</Button></div></div>}
-          </>}
+          </>
         </Card>
       </Section>}
 
